@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Shared\Module.props" />
+  <ItemGroup>
+    <None Include="..\Shared\Rules.xsd" Link="Rules.xsd" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Register-CertTailor.ps1;Rules.example.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

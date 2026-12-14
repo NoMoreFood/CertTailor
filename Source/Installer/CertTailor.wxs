@@ -1,0 +1,87 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="CertTailor" Manufacturer="Bryan Berns" Version="!(bind.fileVersion.RuleEditor)"
+           UpgradeCode="3289A8D3-1219-48BF-9849-33E8287F4E0B" Scope="perMachine" Language="1033">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of CertTailor is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <PropertyRef Id="WIX_IS_NETFRAMEWORK_472_OR_LATER_INSTALLED" />
+    <Launch Condition="Installed OR WIX_IS_NETFRAMEWORK_472_OR_LATER_INSTALLED"
+            Message="CertTailor requires .NET Framework 4.7.2 or later." />
+
+    <Icon Id="CertTailor.exe" SourceFile="$(sys.SOURCEFILEDIR)..\Editor\CertTailor.ico" />
+    <Property Id="ARPPRODUCTICON" Value="CertTailor.exe" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)InstallerDialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)InstallerBanner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT"
+              Value="Open CertTailor Rule Editor to manage rules, view events or read the administration guide." />
+
+    <!-- Commit after the kit succeeds. Repairs and the removal half of an upgrade leave the CA alone. -->
+    <Binary Id="ModuleSetup" SourceFile="!(bindpath.Action)\ModuleSetup.exe" />
+    <SetProperty Id="ExitChoice" Value="enable" After="InstallInitialize" Sequence="execute"
+                 Condition="&amp;ExitModule=3" />
+    <CustomAction Id="ActivatePolicy" BinaryRef="ModuleSetup" ExeCommand="install [ExitChoice]"
+                  Execute="commit" Impersonate="no" Return="check" />
+    <CustomAction Id="ChangeExit" BinaryRef="ModuleSetup" ExeCommand="change [ExitChoice]"
+                  Execute="commit" Impersonate="no" Return="check" />
+    <CustomAction Id="RestorePolicy" BinaryRef="ModuleSetup" ExeCommand="remove"
+                  Execute="commit" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="ActivatePolicy" Before="InstallFinalize" Condition="NOT Installed" />
+      <Custom Action="ChangeExit" Before="InstallFinalize"
+              Condition="Installed AND NOT REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND
+                         ((&amp;ExitModule=3 AND !ExitModule&lt;&gt;3) OR (&amp;ExitModule=2 AND !ExitModule=3))" />
+      <Custom Action="RestorePolicy" Before="InstallFinalize"
+              Condition="Installed AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="CustomizeDlg"
+               Order="3" Condition="NOT Installed" />
+      <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg"
+               Order="3" Condition="NOT Installed" />
+    </UI>
+
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="InstalledFolder" Root="HKLM" Key="Software\CertTailor\Setup"
+                      Name="InstallFolder" Type="raw" />
+    </Property>
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[ToolsFolder]" After="CostFinalize" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="CertTailor">
+        <!-- Keep live rules and registered modules independent of the tools folder. -->
+        <Directory Id="ToolsFolder" Name="Tools" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Complete" Title="CertTailor" Level="1" Display="expand" ConfigurableDirectory="INSTALLFOLDER"
+             AllowAbsent="no" AllowAdvertise="no"
+             Description="Installs the Rule Editor and guide. On enterprise CAs, setup activates the policy module.">
+      <Component Directory="ToolsFolder">
+        <File Id="RuleEditor" Source="!(bindpath.Payload)\CertTailor.Editor.exe" KeyPath="yes">
+          <Shortcut Id="RuleEditorShortcut" Directory="ProgramMenuFolder" Name="CertTailor Rule Editor"
+                    Advertise="yes" WorkingDirectory="ToolsFolder" Icon="CertTailor.exe" />
+        </File>
+        <RegistryValue Root="HKLM" Key="Software\CertTailor\Setup" Name="InstallFolder"
+                       Type="string" Value="[INSTALLFOLDER]" />
+      </Component>
+      <Component Directory="ToolsFolder">
+        <File Id="AdministrationGuide" Source="$(sys.SOURCEFILEDIR)..\..\Docs\Administration-Guide.pdf"
+              KeyPath="yes" />
+      </Component>
+      <Files Directory="ToolsFolder" Include="!(bindpath.Payload)\**">
+        <Exclude Files="!(bindpath.Payload)\CertTailor.Editor.exe" />
+        <Exclude Files="!(bindpath.Payload)\CertTailor.Exit.dll" />
+        <Exclude Files="!(bindpath.Payload)\Invoke-CertTailorExit.ps1" />
+        <Exclude Files="!(bindpath.Payload)\Register-CertTailorExit.ps1" />
+      </Files>
+      <Feature Id="ExitModule" Title="Exit Module" Level="2" AllowAdvertise="no"
+               Description="On enterprise CAs, enables certificate event actions and their scheduled task.">
+        <Files Directory="ToolsFolder" Include="!(bindpath.Payload)\CertTailor.Exit.dll" />
+        <Files Directory="ToolsFolder" Include="!(bindpath.Payload)\Invoke-CertTailorExit.ps1" />
+        <Files Directory="ToolsFolder" Include="!(bindpath.Payload)\Register-CertTailorExit.ps1" />
+      </Feature>
+    </Feature>
+  </Package>
+</Wix>

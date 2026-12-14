@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Shared\Module.props" />
+  <ItemGroup>
+    <None Include="*.ps1;ExitRules.example.xml;Scripts\*.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

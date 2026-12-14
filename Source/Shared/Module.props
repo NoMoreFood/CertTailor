@@ -1,0 +1,16 @@
+<Project>
+  <ItemGroup>
+    <!-- Compile the shared matcher into each COM server so either module can be upgraded independently. -->
+    <Compile Include="*.cs;..\Shared\*.cs" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Management.Automation">
+      <HintPath>$(SystemRoot)\Microsoft.NET\assembly\GAC_MSIL\System.Management.Automation\v4.0_3.0.0.0__31bf3856ad364e35\System.Management.Automation.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.DirectoryServices" />
+    <Reference Include="System.DirectoryServices.Protocols" />
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="..\Shared\Rules.xsd" LogicalName="CertTailor.Rules.xsd" />
+    <None Include="..\Shared\*.ps1" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

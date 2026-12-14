@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ModuleSetup.cs" />
+    <!-- The elevated custom action uses only files embedded at package build time. -->
+    <EmbeddedResource Include="$(PayloadPath)\CertTailor.dll;$(PayloadPath)\CertTailor.Editor.exe;
+                               $(PayloadPath)\CertTailor.Editor.exe.config;$(PayloadPath)\Register-CertTailor.ps1;
+                               $(PayloadPath)\Registration.ps1;$(PayloadPath)\OperationLog.ps1;
+                               $(PayloadPath)\CertTailor.Exit.dll;$(PayloadPath)\Register-CertTailorExit.ps1;
+                               $(PayloadPath)\Invoke-CertTailorExit.ps1;
+                               $(PayloadPath)\Scripts\Write-CertificateEvent.ps1">
+      <LogicalName>%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

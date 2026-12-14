@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CertificateRules>
+  <Rule name="Directory Subject">
+    <When attribute="department" equals="Engineering"/>
+    <When attribute="cn" equals="ctcatalog"/>
+    <When templateAttribute="cn" equals="DirectoryMetadataTest"/>
+    <When templateAttribute="pKIExtendedKeyUsage" equals="1.3.6.1.5.5.7.3.4"/>
+    <When templateAttribute="msPKI-Minimal-Key-Size" equals="2048"/>
+    <Subject name="OrgUnit" attribute="department"/>
+    <Subject name="Organization" templateAttribute="displayName"
+             pattern="^Directory (?&lt;label&gt;.+) Test$" replacement="Lab ${label}"/>
+  </Rule>
+  <Rule name="Nested Review">
+    <When requestProperty="Subject.CommonName" equals="BR-42"/>
+    <When requestProperty="RequestID" exists="true"/>
+    <When requestProperty="RequestType" exists="true"/>
+    <When requestProperty="SubmittedWhen" contains="T"/>
+    <When requestProperty="Subject.Title" exists="false"/>
+    <When requestProperty="RequesterName" endsWith="\ctcatalog"/>
+    <When attribute="memberOf" inChain="CN=Domain\20Users,CN=Users,DC=branch,DC=ctlab,DC=test"/>
+    <When attribute="memberOf"
+          inChain="CN=CertTailor Nested,OU=CertTailor Picker Fixtures,DC=branch,DC=ctlab,DC=test"/>
+    <When attribute="memberOf"
+          inChain="CN=CertTailor (Review),OU=CertTailor Picker Fixtures,DC=branch,DC=ctlab,DC=test"/>
+    <When attribute="memberOf"
+          inChain="CN=CertTailor\20Forest Review,OU=CertTailor Picker Fixtures,DC=ctlab,DC=test"/>
+    <Extension oid="1.3.6.1.4.1.32473.1.1" encoding="utf8" attribute="employeeID"
+               pattern="^([A-Z]+)-([0-9]+)$" replacement="$1/$2"/>
+    <MaxValidity days="90"/>
+  </Rule>
+  <Rule name="Unrelated Group">
+    <When attribute="memberOf"
+          inChain="CN=CertTailor Other,OU=CertTailor Picker Fixtures,DC=ctlab,DC=test"/>
+    <Subject name="OrgUnit" value="Unrelated"/>
+  </Rule>
+  <Rule name="Review Request">
+    <When requestProperty="Subject.Title" equals="Branch Review"/>
+    <Extension oid="1.3.6.1.4.1.32473.1.2" encoding="utf8" templateAttribute="cn"/>
+  </Rule>
+  <Rule name="Other Template">
+    <When templateAttribute="cn" equals="User"/>
+    <Subject name="Organization" value="Other Template"/>
+  </Rule>
+  <Template id="DirectoryMetadataTest" lookupRequestProperty="Subject.CommonName" lookupUserAttribute="employeeID">
+    <Apply rule="Directory Subject"/>
+    <Apply rule="Nested Review"/>
+    <Apply rule="Unrelated Group"/>
+    <Apply rule="Review Request"/>
+    <Apply rule="Other Template"/>
+  </Template>
+</CertificateRules>

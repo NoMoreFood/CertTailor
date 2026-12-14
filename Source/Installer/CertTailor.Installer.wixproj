@@ -1,0 +1,18 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>CertTailor-$(Version)-$(InstallerPlatform)</OutputName>
+    <Cultures>en-US</Cultures>
+    <DebugType>none</DebugType>
+    <!-- Rebuilt packages with the same application version replace the installed kit. -->
+    <SuppressIces>ICE61</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CertTailor.wxs" />
+    <EmbeddedResource Include="Installer.en-us.wxl" />
+    <BindPath Include="$(OutputPath)action" BindName="Action" />
+    <BindPath Include="$(PayloadPath)" BindName="Payload" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="$(WixToolsetVersion)" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="$(WixToolsetVersion)" />
+  </ItemGroup>
+</Project>

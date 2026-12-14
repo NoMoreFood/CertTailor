@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="attributeName">
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9-]*"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="objectIdentifier">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="([01]\.([0-9]|[1-3][0-9])|2\.(0|[1-9][0-9]*))(\.(0|[1-9][0-9]*))*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="extensionOid">
+    <xs:restriction base="objectIdentifier"><xs:maxLength value="31"/></xs:restriction>
+  </xs:simpleType>
+  <xs:attributeGroup name="source">
+    <xs:attribute name="value" type="xs:string"/>
+    <xs:attribute name="attribute" type="attributeName"/>
+    <xs:attribute name="templateAttribute" type="attributeName"/>
+    <xs:attribute name="pattern" type="xs:string"/>
+    <xs:attribute name="replacement" type="xs:string"/>
+  </xs:attributeGroup>
+  <xs:complexType name="sourceValue"><xs:attributeGroup ref="source"/></xs:complexType>
+  <xs:complexType name="alternativeNames">
+    <xs:choice maxOccurs="unbounded">
+      <xs:element name="Email" type="sourceValue"/><xs:element name="Upn" type="sourceValue"/>
+      <xs:element name="Dns" type="sourceValue"/><xs:element name="Ip" type="sourceValue"/>
+      <xs:element name="Uri" type="sourceValue"/>
+    </xs:choice>
+    <xs:attribute name="critical" type="xs:boolean"/>
+  </xs:complexType>
+  <xs:complexType name="oidEntry">
+    <xs:attribute name="oid" type="objectIdentifier" use="required"/>
+  </xs:complexType>
+  <xs:simpleType name="keyUsageFlag">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="DigitalSignature"/><xs:enumeration value="NonRepudiation"/>
+      <xs:enumeration value="KeyEncipherment"/><xs:enumeration value="DataEncipherment"/>
+      <xs:enumeration value="KeyAgreement"/><xs:enumeration value="KeyCertSign"/><xs:enumeration value="CrlSign"/>
+      <xs:enumeration value="EncipherOnly"/><xs:enumeration value="DecipherOnly"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="keyUsageFlags">
+    <xs:restriction>
+      <xs:simpleType><xs:list itemType="keyUsageFlag"/></xs:simpleType>
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="subjectName">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="CommonName"/><xs:enumeration value="Country"/><xs:enumeration value="DeviceSerialNumber"/>
+      <xs:enumeration value="DomainComponent"/><xs:enumeration value="EMail"/><xs:enumeration value="GivenName"/>
+      <xs:enumeration value="Initials"/><xs:enumeration value="Locality"/><xs:enumeration value="Organization"/>
+      <xs:enumeration value="OrgUnit"/><xs:enumeration value="State"/><xs:enumeration value="StreetAddress"/>
+      <xs:enumeration value="SurName"/><xs:enumeration value="Title"/><xs:enumeration value="UnstructuredAddress"/>
+      <xs:enumeration value="UnstructuredName"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:group name="conditions">
+    <xs:sequence>
+      <xs:element name="When" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="attribute" type="attributeName"/>
+          <xs:attribute name="templateAttribute" type="attributeName"/>
+          <xs:attribute name="requestProperty" type="xs:string"/>
+          <xs:attribute name="equals" type="xs:string"/>
+          <xs:attribute name="notEquals" type="xs:string"/>
+          <xs:attribute name="contains" type="xs:string"/>
+          <xs:attribute name="startsWith" type="xs:string"/>
+          <xs:attribute name="endsWith" type="xs:string"/>
+          <xs:attribute name="exists" type="xs:boolean"/>
+          <xs:attribute name="inChain" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:group>
+  <xs:attributeGroup name="match">
+    <xs:attribute name="match" default="all">
+      <xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="all"/><xs:enumeration value="any"/>
+      </xs:restriction></xs:simpleType>
+    </xs:attribute>
+  </xs:attributeGroup>
+  <xs:complexType name="assignment">
+    <xs:attribute name="rule" type="identifier" use="required"/>
+  </xs:complexType>
+  <xs:attributeGroup name="templateBinding">
+    <xs:attribute name="id" type="identifier" use="required"/>
+    <xs:attribute name="lookupRequestProperty" type="xs:string"/>
+    <xs:attribute name="lookupUserAttribute" type="attributeName"/>
+  </xs:attributeGroup>
+  <xs:complexType name="rule">
+    <xs:sequence>
+      <xs:group ref="conditions"/>
+      <xs:choice maxOccurs="unbounded">
+        <xs:element name="Subject">
+          <xs:complexType>
+            <xs:attribute name="name" type="subjectName" use="required"/>
+            <xs:attributeGroup ref="source"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="NotBefore" type="sourceValue"/>
+        <xs:element name="NotAfter" type="sourceValue"/>
+        <xs:element name="MaxValidity">
+          <xs:complexType><xs:attribute name="days" type="xs:positiveInteger" use="required"/></xs:complexType>
+        </xs:element>
+        <xs:element name="SubjectAlternativeName" type="alternativeNames"/>
+        <xs:element name="AddSubjectAlternativeName" type="alternativeNames"/>
+        <xs:element name="RemoveSubjectAlternativeName" type="alternativeNames"/>
+        <xs:element name="KeyUsage">
+          <xs:complexType>
+            <xs:attribute name="flags" type="keyUsageFlags" use="required"/>
+            <xs:attribute name="operation" use="required">
+              <xs:simpleType><xs:restriction base="xs:string">
+                <xs:enumeration value="set"/><xs:enumeration value="add"/><xs:enumeration value="remove"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+            <xs:attribute name="critical" type="xs:boolean"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Extension">
+          <xs:complexType>
+            <xs:attribute name="oid" type="extensionOid" use="required"/>
+            <xs:attribute name="encoding" use="required">
+              <xs:simpleType><xs:restriction base="xs:string">
+                <xs:enumeration value="der"/><xs:enumeration value="utf8"/>
+                <xs:enumeration value="ia5"/><xs:enumeration value="octets"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+            <xs:attribute name="critical" type="xs:boolean"/>
+            <xs:attributeGroup ref="source"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="AddExtendedKeyUsage" type="oidEntry"/>
+        <xs:element name="RemoveExtendedKeyUsage" type="oidEntry"/>
+        <xs:element name="ChangePolicyOid">
+          <xs:complexType><xs:complexContent><xs:extension base="oidEntry">
+            <xs:attribute name="policy" use="required">
+              <xs:simpleType><xs:restriction base="xs:string">
+                <xs:enumeration value="application"/><xs:enumeration value="issuance"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+            <xs:attribute name="operation" use="required">
+              <xs:simpleType><xs:restriction base="xs:string">
+                <xs:enumeration value="add"/><xs:enumeration value="remove"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+          </xs:extension></xs:complexContent></xs:complexType>
+        </xs:element>
+        <xs:element name="RemoveExtension">
+          <xs:complexType><xs:attribute name="oid" type="extensionOid" use="required"/></xs:complexType>
+        </xs:element>
+        <xs:element name="UseTemplate">
+          <xs:complexType><xs:attribute name="id" type="identifier" use="required"/></xs:complexType>
+        </xs:element>
+        <xs:element name="Script">
+          <xs:complexType><xs:simpleContent><xs:extension base="xs:string">
+            <xs:attribute name="requestProperties" type="xs:string"/>
+            <xs:attribute name="userAttributes" type="attributeList"/>
+            <xs:attribute name="templateAttributes" type="attributeList"/>
+            <xs:attribute name="timeoutSeconds" type="timeoutSeconds"/>
+          </xs:extension></xs:simpleContent></xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+    <xs:attributeGroup ref="match"/>
+    <xs:attribute name="auditOnly" type="xs:boolean" default="false"/>
+  </xs:complexType>
+  <xs:simpleType name="identifier">
+    <xs:restriction base="xs:token"><xs:minLength value="1"/></xs:restriction>
+  </xs:simpleType>
+  <xs:element name="CertificateRules">
+    <xs:complexType><xs:sequence>
+      <xs:element name="Rule" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType><xs:complexContent><xs:extension base="rule">
+          <xs:attribute name="name" type="identifier" use="required"/>
+        </xs:extension></xs:complexContent></xs:complexType>
+      </xs:element>
+      <xs:element name="Template" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="Apply" type="assignment"/>
+            <xs:element name="Rule" type="rule"/>
+          </xs:choice>
+          <xs:attributeGroup ref="templateBinding"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+      <xs:attribute name="useGlobalCatalog" type="xs:boolean" default="false"/>
+      <xs:attribute name="auditOnly" type="xs:boolean" default="false"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:simpleType name="attributeList"><xs:list itemType="attributeName"/></xs:simpleType>
+  <xs:simpleType name="serviceAccount">
+    <xs:restriction base="xs:string"><xs:pattern value="[^\\\s]+\\[^\\\s]+[$]"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="timeoutSeconds">
+    <xs:restriction base="xs:positiveInteger"><xs:maxInclusive value="2147483"/></xs:restriction>
+  </xs:simpleType>
+  <xs:element name="ExitRules">
+    <xs:complexType><xs:sequence>
+      <xs:element name="Rule" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:group ref="conditions"/>
+          <xs:attributeGroup ref="match"/>
+          <xs:attribute name="name" type="identifier" use="required"/>
+          <xs:attribute name="events" type="identifier" use="required"/>
+          <xs:attribute name="script" type="identifier" use="required"/>
+          <xs:attribute name="timeoutSeconds" type="timeoutSeconds"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Template" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType><xs:sequence>
+          <xs:element name="Apply" type="assignment" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence><xs:attributeGroup ref="templateBinding"/></xs:complexType>
+      </xs:element>
+    </xs:sequence>
+      <xs:attribute name="useGlobalCatalog" type="xs:boolean" default="false"/>
+      <xs:attribute name="userAttributes" type="attributeList"/>
+      <xs:attribute name="templateAttributes" type="attributeList"/>
+      <xs:attribute name="serviceAccount" type="serviceAccount"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -1,0 +1,5 @@
+/Build/Output/
+/Build/Temp/
+.vs/
+*.user
+*.suo

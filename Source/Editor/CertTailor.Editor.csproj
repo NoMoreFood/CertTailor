@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Prefer32Bit>false</Prefer32Bit>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>CertTailor.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AppConfig>App.config</AppConfig>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Page Include="*.xaml" />
+    <Resource Include="CertTailor.ico" />
+    <ProjectReference Include="..\Policy\CertTailor.csproj" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+</Project>

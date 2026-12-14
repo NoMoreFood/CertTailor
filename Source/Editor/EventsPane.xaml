@@ -1,0 +1,70 @@
+<UserControl x:Class="CertTailor.Editor.EventsPane" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="14,8,14,12">
+    <Grid DockPanel.Dock="Top">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="15*"/><ColumnDefinition Width="16*"/><ColumnDefinition Width="13*"/>
+        <ColumnDefinition Width="11*"/><ColumnDefinition Width="10*"/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Label Content="Time Ran_ge" Target="{Binding ElementName=period}"/>
+      <Label Grid.Column="1" Content="_Source" Target="{Binding ElementName=source}"/>
+      <Label Grid.Column="2" Content="_Level" Target="{Binding ElementName=level}"/>
+      <Label Grid.Column="3" Content="Re_quest ID" Target="{Binding ElementName=requestId}"/>
+      <Label Grid.Column="4" Content="_Event ID" Target="{Binding ElementName=eventId}"/>
+      <ComboBox x:Name="period" Grid.Row="1" SelectedIndex="1" AutomationProperties.Name="Time Range">
+        <ComboBoxItem>Last Hour</ComboBoxItem>
+        <ComboBoxItem>Last 24 Hours</ComboBoxItem>
+        <ComboBoxItem>Last 7 Days</ComboBoxItem>
+        <ComboBoxItem>Last 30 Days</ComboBoxItem>
+        <ComboBoxItem>All Time</ComboBoxItem>
+      </ComboBox>
+      <ComboBox x:Name="source" Grid.Row="1" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Source">
+        <ComboBoxItem>All Sources</ComboBoxItem>
+        <ComboBoxItem>CertTailor</ComboBoxItem>
+        <ComboBoxItem>CertTailorExit</ComboBoxItem>
+      </ComboBox>
+      <ComboBox x:Name="level" Grid.Row="1" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="Level">
+        <ComboBoxItem>All Levels</ComboBoxItem>
+        <ComboBoxItem>Error</ComboBoxItem>
+        <ComboBoxItem>Warning</ComboBoxItem>
+        <ComboBoxItem>Information</ComboBoxItem>
+      </ComboBox>
+      <TextBox x:Name="requestId" Grid.Row="1" Grid.Column="3" AutomationProperties.Name="Request ID"/>
+      <TextBox x:Name="eventId" Grid.Row="1" Grid.Column="4" AutomationProperties.Name="Event ID"/>
+    </Grid>
+    <DockPanel DockPanel.Dock="Top">
+      <Label Content="Fi_nd" Target="{Binding ElementName=find}"/>
+      <Button x:Name="reset" DockPanel.Dock="Right" Content="Reset" Margin="0,3,2,3"/>
+      <Button x:Name="refresh" DockPanel.Dock="Right" Content="_Refresh" Style="{DynamicResource PrimaryButton}"
+          ToolTip="Read the latest events (F5)" Margin="7,3,6,3"/>
+      <TextBox x:Name="find" AutomationProperties.Name="Find in Event Details"
+          ToolTip="Search event details for text such as a rule name, template, verification ID or action ID."/>
+    </DockPanel>
+    <TextBlock x:Name="status" DockPanel.Dock="Top" Style="{DynamicResource Hint}"
+        AutomationProperties.LiveSetting="Polite"/>
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="3*" MinHeight="90"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="2*" MinHeight="98"/>
+      </Grid.RowDefinitions>
+      <DataGrid x:Name="records" AutomationProperties.Name="Application Events"/>
+      <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="Transparent"
+          ResizeDirection="Rows" AutomationProperties.Name="Resize Event Details"/>
+      <DockPanel Grid.Row="2">
+        <DockPanel DockPanel.Dock="Top">
+          <Button x:Name="copy" Content="_Copy Details" DockPanel.Dock="Right" Margin="0,2,2,5"
+              Visibility="Collapsed"/>
+          <TextBlock Text="Event Details" FontWeight="SemiBold" Margin="3,0" VerticalAlignment="Center"
+              MinHeight="25" Padding="0,3,0,0"/>
+        </DockPanel>
+        <TextBox x:Name="details" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+            AutomationProperties.Name="Event Details" VerticalContentAlignment="Top"/>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

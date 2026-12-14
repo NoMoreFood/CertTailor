@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CertificateRules useGlobalCatalog="false">
+  <Rule name="Engineering Subject">
+    <When attribute="department" equals="Engineering"/>
+    <Subject name="OrgUnit" attribute="department"/>
+    <Subject name="Organization" value="Example Company"/>
+  </Rule>
+
+  <Rule name="Engineering Employee Certificate">
+    <When attribute="department" equals="Engineering"/>
+    <MaxValidity days="90"/>
+    <!-- Use an OID assigned to your organization. This example uses the documentation enterprise number. -->
+    <Extension oid="1.3.6.1.4.1.32473.1.1" encoding="utf8" attribute="employeeID"/>
+  </Rule>
+
+  <!-- A template's AD common name or OID selects its ordered assignments. A named rule can serve many templates. -->
+  <Template id="User">
+    <Apply rule="Engineering Subject"/>
+    <Apply rule="Engineering Employee Certificate"/>
+  </Template>
+
+  <!--
+    Each value comes from one AD attribute or one literal. Missing action inputs deny the request.
+    The CA's SubjectTemplate setting lists the RDNs it can emit. Subject fields accept multivalued AD
+    attributes, except Country. Registration checks that each configured subject field is enabled on the CA.
+    SubjectAlternativeName replaces the complete SAN. List every required name. A multivalued
+    directory attribute supplies one name per value. Select attributes managed by the certificate administrator.
+
+    <SubjectAlternativeName>
+      <Email attribute="mail"/>
+      <Upn attribute="userPrincipalName"/>
+      <Dns value="service.example.test"/>
+      <Ip value="192.0.2.10"/>
+      <Uri value="https://service.example.test/"/>
+    </SubjectAlternativeName>
+
+    NotBefore and NotAfter intersect the template validity window. Supply a UTC timestamp or AD file time.
+    <NotAfter attribute="accountExpires"/>
+    <NotBefore value="2030-01-01T00:00:00Z"/>
+
+    Extension encodings are utf8, ia5, octets and der. Octets and DER accept base64 literals or binary
+    directory attributes. DER takes the complete inner extension value. An omitted critical flag preserves
+    the existing setting. Template identifiers, the AD SID binding and CA basic constraints belong to the CA.
+    <Extension oid="1.3.6.1.4.1.32473.1.2" encoding="der" value="AgEB"/>
+    <RemoveExtension oid="1.3.6.1.4.1.32473.1.3"/>
+
+    Script runs the embedded PowerShell in its own Windows PowerShell process under the CA service account.
+    It receives $Request with Rule, Properties (the listed request properties), User and Template (the listed
+    AD attributes as arrays of Text and Base64 values) and MatchedGroups. It returns one hashtable using any of
+    Subject, SubjectAlternativeName, Extensions, RemoveExtensions, NotBefore, NotAfter and MaxValidityDays, or
+    nothing for no change. Returned changes follow the same rules as the elements above. An error, invalid
+    change or timeout denies the request. The default timeout is 30 seconds.
+    <Script requestProperties="RequesterName" userAttributes="mail employeeID" timeoutSeconds="10"><![CDATA[
+      param($Request)
+      @{
+        Subject = @{ CommonName = $Request.User.employeeID[0].Text }
+        SubjectAlternativeName = @{ Email = $Request.User.mail.Text; Dns = 'service.example.test' }
+        Extensions = @(@{ Oid = '1.3.6.1.4.1.32473.1.4'; Encoding = 'utf8'; Value = $Request.Properties.RequesterName })
+        RemoveExtensions = @('1.3.6.1.4.1.32473.1.3')
+        NotAfter = [datetime]::UtcNow.AddDays(30)
+        MaxValidityDays = 30
+      }
+    ]]></Script>
+  -->
+</CertificateRules>

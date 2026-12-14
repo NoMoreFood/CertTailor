@@ -1,0 +1,11 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US">
+  <String Id="VerifyReadyDlgInstallText"
+          Value="On enterprise CAs, setup switches the policy to CertTailor and restarts the service if running.
+Selecting Exit Module also registers the module and enables its scheduled task. Existing rules are preserved." />
+  <String Id="VerifyReadyDlgChangeText"
+          Value="Changing Exit Module on an enterprise CA enables or disables its notifications and scheduled task.
+Setup restarts Certificate Services if running. Existing rules, scripts and queued jobs are preserved." />
+  <String Id="VerifyReadyDlgRemoveText"
+          Value="Setup removes the tools, disables exit actions managed by setup and restores the previous policy if
+applicable. A running CA restarts when modules change. Rules, scripts and queued jobs remain." />
+</WixLocalization>

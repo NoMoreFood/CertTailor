@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ExitRules userAttributes="displayName mail" templateAttributes="cn displayName">
+  <Rule name="Record User Certificate" events="Issued Revoked" script="Write-CertificateEvent.ps1">
+    <When requestProperty="RequesterName" exists="true"/>
+  </Rule>
+  <Template id="User"><Apply rule="Record User Certificate"/></Template>
+</ExitRules>
