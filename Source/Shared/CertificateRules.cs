@@ -126,7 +126,7 @@ namespace CertTailor
             directory = new DirectoryLookup(RuleFile.UsesGlobalCatalog(document));
             var assigned = bindings.Values.SelectMany(rules => rules).Distinct().ToArray();
             ValidateSubjectTemplate(assigned.Where(r => !SelectsTemplate(r)), true);
-            targets = assigned.Where(SelectsTemplate).ToDictionary(r => r, r => ReadTarget(r, directory));
+            targets = assigned.Where(SelectsTemplate).ToDictionary(r => r, r => ReadTarget(r, directory).Name);
             AuditOnly = RuleFile.AuditOnly(document);
             AuditRuleCount = assigned.Count(RuleFile.IsAuditRule);
             EnforcesSelection = !AuditOnly && targets.Keys.Any(r => !RuleFile.IsAuditRule(r));
@@ -154,10 +154,11 @@ namespace CertTailor
                 return new CertificateRules(RuleFile.Read(stream));
         }
 
-        internal static string ReadTarget(XElement rule, DirectoryLookup directory)
+        internal static (string Name, string Oid, TimeSpan? Lifetime) ReadTarget(XElement rule,
+            DirectoryLookup directory)
         {
             string id = RuleFile.Key(rule.Element("UseTemplate"), "id");
-            try { return directory.ReadTemplate(id).Name; }
+            try { return directory.ReadTemplate(id); }
             catch (Exception error)
             {
                 throw new InvalidDataException($"Cannot find certificate template '{id}' for rule " +

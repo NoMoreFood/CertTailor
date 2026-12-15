@@ -22,17 +22,6 @@ namespace CertTailor.Editor
         internal static PreviewResult Read(XDocument document, string id, DirectoryLookup.DirectoryUser selected,
             DirectoryLookup directory, Dictionary<string, string> samples, string eventName = "Issued")
         {
-            var result = ReadTemplate(document, id, selected, directory, samples, eventName,
-                document.Root.Name != "ExitRules");
-            if (result.Proposals.Count != 0)
-                result.Status += " See Audit Proposals for individual trial results.";
-            return result;
-        }
-
-        private static PreviewResult ReadTemplate(XDocument document, string id,
-            DirectoryLookup.DirectoryUser selected, DirectoryLookup directory, Dictionary<string, string> samples,
-            string eventName, bool select)
-        {
             // A draft template can be previewed even before its lifetime is available in the local forest.
             bool exit = document.Root.Name == "ExitRules";
             var bindings = RuleFile.BindForEditor(document);
@@ -45,6 +34,27 @@ namespace CertTailor.Editor
             {
                 warning = "Template lookup failed. " + error.Message;
             }
+
+            var result = ReadTemplate(document, bindings, info, selected, directory, samples,
+                exit ? eventName : null, !exit);
+            if (warning != null)
+            {
+                if (result.Outcome == "Completed")
+                    result.Outcome = "TemplateLookupWarning";
+                result.Status += " " + warning;
+            }
+            if (result.Proposals.Count != 0)
+                result.Status += " See Audit Proposals for individual trial results.";
+            return result;
+        }
+
+        private static PreviewResult ReadTemplate(XDocument document, Dictionary<string, XElement[]> bindings,
+            (string Name, string Oid, TimeSpan? Lifetime) info, DirectoryLookup.DirectoryUser selected,
+            DirectoryLookup directory, Dictionary<string, string> samples, string eventName, bool select)
+        {
+            // Reuse the validated rules and resolved template for both stages of a preview.
+            bool exit = eventName != null;
+            string id = info.Name;
             var assigned = new[] { info.Name, info.Oid }
                 .Where(key => key != null && bindings.TryGetValue(key, out var rules) && rules.Length != 0)
                 .Distinct(RuleFile.Names).ToArray();
@@ -83,12 +93,13 @@ namespace CertTailor.Editor
                     if (choice.Outcome == "MatchFailed")
                         return choice;
                     var targets = matches.ToDictionary(r => r, r => CertificateRules.ReadTarget(r, directory));
-                    string name = rule == null ? id : targets[rule];
+                    var target = rule == null ? info : targets[rule];
+                    string name = target.Name;
                     choice.AddTrials(selection, TrialInputs, directory, DateTime.UtcNow, null);
-                    var final = ReadTemplate(document, name, selected, directory, samples, eventName, false);
+                    var final = ReadTemplate(document, bindings, target, selected, directory, samples, null, false);
                     final.Matches.InsertRange(0, choice.Matches);
                     final.Proposals.InsertRange(0, choice.Proposals);
-                    final.Conflicts.InsertRange(0, RuleConflict.Selections(matches, r => targets[r]));
+                    final.Conflicts.InsertRange(0, RuleConflict.Selections(matches, r => targets[r].Name));
                     final.RequestFields = choice.RequestFields.Union(final.RequestFields).ToArray();
                     if (rule != null && final.Values.Count != 0)
                         final.Values.Insert(0, new[] { "Certificate Template", name,
@@ -121,8 +132,8 @@ namespace CertTailor.Editor
             var inputsFor = exit ? ExitActions.ResolveInputs(template, ReadInputs, out inputWarning) : null;
             var inputs = exit || template.Rules.Length == 0 ? null : ReadInputs(template);
             var now = DateTime.UtcNow;
-            var result = EvaluateRules(template.Rules, inputs, now, info.Lifetime,
-                exit ? eventName : null, inputsFor, auditOnly, policy?.Trials.Length > 0);
+            var result = EvaluateRules(template.Rules, inputs, now, info.Lifetime, eventName, inputsFor, auditOnly,
+                policy?.Trials.Length > 0);
             if (inputWarning != null)
                 result.Status += " Shared input lookup failed. Each rule was evaluated independently.";
             result.RequestFields = fields;
@@ -130,12 +141,6 @@ namespace CertTailor.Editor
                 result.AddTrials(policy, TrialInputs, directory, now, info.Lifetime);
             if (source != null)
                 result.Status += " " + source + " supplied the account data.";
-            if (warning != null)
-            {
-                if (result.Outcome == "Completed")
-                    result.Outcome = "TemplateLookupWarning";
-                result.Status += " " + warning;
-            }
             return result;
         }
 
@@ -180,7 +185,7 @@ namespace CertTailor.Editor
                     outcome = matched ? "Matched" : "No Match";
                     if (matched && CertificateRules.SelectsTemplate(rule))
                         Proposals.Add(new[] { "Certificate Template",
-                            CertificateRules.ReadTarget(rule, directory), name });
+                            CertificateRules.ReadTarget(rule, directory).Name, name });
                     else if (matched)
                     {
                         // Keep every field, limit and skipped script associated with the rule being tested.
