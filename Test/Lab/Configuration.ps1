@@ -26,6 +26,21 @@ foreach ($invalid in @('<CertificateRules xmlns="urn:foreign"/>',
     Assert-RejectedRules $invalid
 }
 Assert-Lab $true 'Rejects unknown schemas, DTDs and unresolved templates'
+
+# Both stages must refer to the same template through a single binding.
+$root = (Get-ADRootDSE -Server localhost).configurationNamingContext
+$filter = '(&(objectClass=pKICertificateTemplate)(cn=User))'
+$template = Get-ADObject -Server localhost -SearchBase $root -LDAPFilter $filter -Properties msPKI-Cert-Template-OID
+$oid = $template.'msPKI-Cert-Template-OID'
+if (!$oid) { throw 'Missing User template OID.' }
+Assert-RejectedRules @"
+<CertificateRules>
+  <Template id="User"><Rule><UseTemplate id="EFS"/></Rule></Template>
+  <Template id="$oid"><Rule><MaxValidity days="10"/></Rule></Template>
+</CertificateRules>
+"@
+Assert-Lab $true 'Rejects duplicate template aliases across selection and certificate rules'
+
 foreach ($item in @('<Extension oid="1.3.6.1.4.1.311.25.2" encoding="der" value="AgEB"/>',
     '<RemoveExtension oid="2.5.29.19"/>','<RemoveExtension oid="1.3.6.1.4.1.311.20.2"/>',
     '<RemoveExtension oid="1.3.6.1.4.1.311.21.7"/>','<Subject name="OrgUnit" value="a" attribute="cn"/>',

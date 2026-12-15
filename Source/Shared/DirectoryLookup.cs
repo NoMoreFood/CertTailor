@@ -178,9 +178,14 @@ namespace CertTailor
                     try
                     {
                         var entry = FindTemplate(ldap, templates, pair.Key, "cn", oidAttribute);
-                        index.Add((string)entry.Attributes["cn"][0], pair.Value);
-                        if (entry.Attributes.Contains(oidAttribute))
-                            index.Add((string)entry.Attributes[oidAttribute][0], pair.Value);
+                        string name = (string)entry.Attributes["cn"][0];
+                        string oid = (string)entry.Attributes[oidAttribute]?[0];
+                        if (index.ContainsKey(name))
+                            throw new InvalidDataException($"Template '{name}' has assignments under both its " +
+                                "common name and OID.");
+                        index.Add(name, pair.Value);
+                        if (oid != null && !RuleFile.Names.Equals(oid, name))
+                            index.Add(oid, pair.Value);
                     }
                     catch (Exception error)
                     {

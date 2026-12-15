@@ -24,7 +24,7 @@ namespace CertTailor
             "1.3.6.1.4.1.311.25.2",                       // AD object SID binding
             "2.5.29.10", "2.5.29.19"                      // CA basic constraints
         };
-        private readonly Dictionary<string, PolicySet> templates, selections;
+        private readonly Dictionary<string, (PolicySet Selection, PolicySet Changes)> templates;
         private readonly Dictionary<XElement, string> targets;
         private readonly DirectoryLookup directory;
         internal readonly bool AuditOnly, EnforcesSelection, EnforcesRules;
@@ -119,44 +119,39 @@ namespace CertTailor
             }
         }
 
-        private CertificateRules(Dictionary<string, PolicySet> templates, Dictionary<string, PolicySet> selections,
-            Dictionary<XElement, string> targets, DirectoryLookup directory, bool auditOnly, int auditRuleCount)
+        private CertificateRules(XDocument document)
         {
-            AuditOnly = auditOnly;
-            AuditRuleCount = auditRuleCount;
-            EnforcesSelection = !auditOnly && selections.Values.Any(s => s.Main.Rules.Length != 0);
-            EnforcesRules = EnforcesSelection || !auditOnly && templates.Values.Any(t => t.Main.Rules.Length != 0);
-            this.templates = templates;
-            this.selections = selections;
-            this.targets = targets;
-            this.directory = directory;
+            // Resolve and preflight only the templates and fields that participate in issuance.
+            var bindings = RuleFile.Bind(document);
+            directory = new DirectoryLookup(RuleFile.UsesGlobalCatalog(document));
+            var assigned = bindings.Values.SelectMany(rules => rules).Distinct().ToArray();
+            ValidateSubjectTemplate(assigned.Where(r => !SelectsTemplate(r)), true);
+            targets = assigned.Where(SelectsTemplate).ToDictionary(r => r, r => ReadTarget(r, directory));
+            AuditOnly = RuleFile.AuditOnly(document);
+            AuditRuleCount = assigned.Count(RuleFile.IsAuditRule);
+            EnforcesSelection = !AuditOnly && targets.Keys.Any(r => !RuleFile.IsAuditRule(r));
+            EnforcesRules = !AuditOnly && assigned.Length != AuditRuleCount;
+
+            // Index both stages together so the name and OID cannot define separate assignments.
+            var configured = new Dictionary<string, (PolicySet Selection, PolicySet Changes)>(RuleFile.Names);
+            foreach (var binding in document.Root.Elements("Template").Where(t => t.HasElements))
+            {
+                string id = RuleFile.Key(binding, "id");
+                var rules = bindings[id];
+                PolicySet Stage(bool selection) => rules.Any(r => SelectsTemplate(r) == selection) ?
+                    new PolicySet(rules, binding, selection, AuditOnly) : null;
+                configured.Add(id, (Stage(true), Stage(false)));
+            }
+            templates = directory.IndexTemplates(configured);
         }
-        internal bool IsEmpty => templates.Count == 0 && selections.Count == 0;
-        internal bool SelectsTemplates => selections.Count != 0;
+        internal bool IsEmpty => templates.Count == 0;
+        internal bool SelectsTemplates => targets.Count != 0;
         internal static bool SelectsTemplate(XElement rule) => rule.Element("UseTemplate") != null;
 
         internal static CertificateRules Load(string path)
         {
             using (var stream = File.OpenRead(path))
-            {
-                // Resolve and preflight only the templates and fields that participate in issuance.
-                var document = RuleFile.Read(stream);
-                var bindings = RuleFile.Bind(document);
-                var directory = new DirectoryLookup(RuleFile.UsesGlobalCatalog(document));
-                bool auditOnly = RuleFile.AuditOnly(document);
-                var assigned = bindings.Values.SelectMany(rules => rules).Distinct().ToArray();
-                ValidateSubjectTemplate(assigned.Where(r => !SelectsTemplate(r)), true);
-                var targets = assigned.Where(SelectsTemplate).ToDictionary(r => r, r => ReadTarget(r, directory));
-
-                // Resolve both names and OIDs for each stage, including templates with only audit rules.
-                Dictionary<string, PolicySet> Configure(bool selection) => directory.IndexTemplates(
-                    document.Root.Elements("Template").Select(t => (Id: RuleFile.Key(t, "id"), Binding: t))
-                        .Where(t => bindings[t.Id].Any(r => SelectsTemplate(r) == selection))
-                        .ToDictionary(t => t.Id, t => new PolicySet(bindings[t.Id], t.Binding, selection, auditOnly),
-                            RuleFile.Names));
-                return new CertificateRules(Configure(false), Configure(true), targets, directory, auditOnly,
-                    assigned.Count(RuleFile.IsAuditRule));
-            }
+                return new CertificateRules(RuleFile.Read(stream));
         }
 
         internal static string ReadTarget(XElement rule, DirectoryLookup directory)
@@ -354,9 +349,10 @@ namespace CertTailor
         {
             log.Step = "ReadRequestedTemplate";
             evaluated = RequestTemplate.Read(request);
-            if (evaluated == null || !selections.TryGetValue(evaluated, out var template))
+            if (evaluated == null || !templates.TryGetValue(evaluated, out var stages) || stages.Selection == null)
                 return null;
 
+            var template = stages.Selection;
             log.Template = evaluated;
             AuditRules(template, evaluated, true, request, log);
             if (template.Main.Rules.Length == 0)
@@ -388,10 +384,12 @@ namespace CertTailor
                 throw new InvalidDataException("The CA did not identify the certificate template.");
 
             // A template identity that only Windows recognized must not bypass that template's selection rules.
-            if (selections.TryGetValue(id, out var selection) && selection.Main.Rules.Length != 0 &&
-                (evaluated == null || !selections.TryGetValue(evaluated, out var applied) || applied != selection))
+            templates.TryGetValue(id, out var stages);
+            if (stages.Selection?.Main.Rules.Length > 0 && (evaluated == null ||
+                !templates.TryGetValue(evaluated, out var applied) || applied.Selection != stages.Selection))
                 throw new InvalidDataException("The CA used a template whose selection rules were not evaluated.");
-            if (!templates.TryGetValue(id, out var template))
+            var template = stages.Changes;
+            if (template == null)
             {
                 log.Info(104, "No policy rules assigned to the template.");
                 return;
@@ -453,7 +451,8 @@ namespace CertTailor
         private void AuditPlan(CertificatePlan plan, string id, CertificateRequestContext request, OperationLog log)
         {
             // A proposed template was never run through Windows. Its initial extensions and dates are unknown.
-            bool original = templates.TryGetValue(log.Template ?? "", out var approved) && approved == templates[id];
+            bool original = templates.TryGetValue(log.Template ?? "", out var approved) &&
+                approved.Changes == templates[id].Changes;
             string candidate = "ProposedTemplate=" + id;
             foreach (string name in plan.SkippedScripts)
                 log.Info(113, "Audit skipped a matching PowerShell script.", candidate, "Rule=" + name,
