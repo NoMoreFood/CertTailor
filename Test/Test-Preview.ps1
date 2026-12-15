@@ -177,6 +177,12 @@ $typedRules = [Xml.Linq.XDocument]::Parse(@'
     <Extension oid="2.5.29.15" encoding="der" attribute="usage"/>
     <KeyUsage operation="add" flags="KeyAgreement"/>
   </Rule></Template>
+  <Template id="Recreate"><Rule>
+    <SubjectAlternativeName critical="false"><Dns value="old.example.test"/></SubjectAlternativeName>
+    <RemoveExtension oid="2.5.29.17"/>
+    <RemoveSubjectAlternativeName critical="true"><Dns value="old.example.test"/></RemoveSubjectAlternativeName>
+    <AddSubjectAlternativeName><Dns value="new.example.test"/></AddSubjectAlternativeName>
+  </Rule></Template>
 </CertificateRules>
 '@)
 $assignments = $bind.Invoke($null, @($typedRules))
@@ -207,6 +213,11 @@ if ($combined -notmatch 'Digital Signature' -or $combined -notmatch 'Key Agreeme
     $invalid.Fields.Count -or $invalid.Status -notmatch 'require Key Agreement')
 {
     throw 'Raw key usage and flag edits did not apply the same validation.'
+}
+$recreated = (Preview 'Recreate' $lifetime).Fields['Subject Alternative Names'][1]
+if ($recreated -notmatch 'new\.example\.test' -or $recreated -notmatch 'Noncritical$')
+{
+    throw 'Removing an absent name changed the criticality of the recreated SAN.'
 }
 Write-Output 'Verified typed SAN, key usage and policy projections and invalid usage combinations.'
 

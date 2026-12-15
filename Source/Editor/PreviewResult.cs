@@ -288,15 +288,7 @@ namespace CertTailor.Editor
                     if (field.Value is ExtensionEdit || field.Key == ExtensionEdit.SubjectAlternativeNameOid ||
                         field.Action.Name == "KeyUsage")
                         label = ExtensionLabel(field.Key);
-                    bool present = field.Value != null;
-                    value = group.Any(entry => entry.Value is ExtensionEdit)
-                        ? EditedExtension(group, label, out present) : ExtensionValue(field);
-                    if (present)
-                    {
-                        bool? flag = group.Select(f => f.Critical).LastOrDefault(f => f.HasValue);
-                        value += Environment.NewLine + (flag == true ? "Critical" : flag == false ? "Noncritical" :
-                            "Inherit criticality (noncritical if new)");
-                    }
+                    value = PreviewExtension(group, label);
                 }
                 Values.Add(new[] { label, value, (string)field.Action.Parent.Attribute("name") ?? "Inline Rule" });
             }
@@ -347,25 +339,40 @@ namespace CertTailor.Editor
             }
         }
 
-        private static string EditedExtension(IEnumerable<CertificateField> fields, string label, out bool present)
+        private static string PreviewExtension(IGrouping<string, CertificateField> fields, string label)
         {
-            // A replacement or removal provides a known starting value. Otherwise show the requested edits.
-            var actions = fields.ToArray();
-            string oid = actions[0].Key;
-            int reset = Array.FindIndex(actions, field => !(field.Value is ExtensionEdit));
-            if (reset >= 0)
+            // A disabled extension retains its flag. Editing an absent entry cannot change it.
+            bool known = false;
+            bool? critical = null;
+            byte[] bytes = null;
+            foreach (var field in fields)
             {
-                var updated = actions.Skip(reset + 1).Aggregate((byte[])actions[reset].Value, (bytes, field) =>
-                    field.Value is ExtensionEdit edit ? edit.Apply(oid, bytes) : (byte[])field.Value);
-                var last = actions[actions.Length - 1];
-                present = updated != null;
-                if (present && last.Value is ExtensionEdit)
-                    return string.Join(Environment.NewLine, ExtensionEntries(oid, updated));
-                return present ? ExtensionValue(last) : "Removed if present";
+                if (field.Value is ExtensionEdit edit)
+                {
+                    if (known)
+                        bytes = edit.Apply(fields.Key, bytes);
+                }
+                else
+                {
+                    known = true;
+                    bytes = (byte[])field.Value;
+                }
+                if (!known || bytes != null)
+                    critical = field.Critical ?? critical;
             }
+            if (known && bytes == null)
+                return "Removed if present";
+            var last = fields.Last();
+            string value = !known ? PendingEdits(fields, label) : last.Value is ExtensionEdit ?
+                string.Join(Environment.NewLine, ExtensionEntries(fields.Key, bytes)) : ExtensionValue(last);
+            return value + Environment.NewLine + (critical == true ? "Critical" : critical == false ? "Noncritical" :
+                "Inherit criticality (noncritical if new)");
+        }
 
-            present = true;
-            var edits = actions.Select(field => (ExtensionEdit)field.Value).ToArray();
+        private static string PendingEdits(IGrouping<string, CertificateField> fields, string label)
+        {
+            string oid = fields.Key;
+            var edits = fields.Select(field => (ExtensionEdit)field.Value).ToArray();
             if (edits.All(edit => !edit.Remove))
             {
                 string heading = oid == ExtensionEdit.ExtendedKeyUsageOid ? "Add to Existing EKUs" :
@@ -389,8 +396,6 @@ namespace CertTailor.Editor
         private static string ExtensionValue(CertificateField field)
         {
             var bytes = (byte[])field.Value;
-            if (bytes == null)
-                return "Removed if present";
             if (field.Action.Name == "SubjectAlternativeName" || field.Action.Name == "KeyUsage")
                 return string.Join(Environment.NewLine, ExtensionEntries(field.Key, bytes));
             string encoding = (string)field.Action.Attribute("encoding");
