@@ -119,7 +119,29 @@ namespace CertTailor
 
     internal static class Der
     {
-        internal static bool IsValue(byte[] bytes) => TryRead(bytes, 0, out _, out int end) && end == bytes.Length;
+        internal static bool IsValue(byte[] bytes)
+        {
+            if (!TryRead(bytes, 0, out int offset, out int end) || end != bytes.Length)
+                return false;
+            if ((bytes[0] & 0x20) == 0)
+                return true;
+
+            // Each constructed value must contain complete children within its own length.
+            var ends = new Stack<int>();
+            ends.Push(end);
+            while (offset < bytes.Length)
+            {
+                while (offset == ends.Peek())
+                    ends.Pop();
+                if (!TryRead(bytes, offset, out int content, out int next) || next > ends.Peek())
+                    return false;
+                bool constructed = (bytes[offset] & 0x20) != 0;
+                if (constructed)
+                    ends.Push(next);
+                offset = constructed ? content : next;
+            }
+            return true;
+        }
 
         internal static byte[][] ReadSequence(byte[] bytes)
         {

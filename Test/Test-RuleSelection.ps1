@@ -66,11 +66,12 @@ foreach ($invalid in @($xml.Replace('rule="employee"', 'rule="Unknown"'),
     $xml.Replace('auditOnly="true"', 'auditOnly="maybe"'),
     $xml.Replace('rule="employee"', 'rule="User Rule 1"'), $xml.Replace('name="Employee"', 'name="user rule 1"'),
     $xml.Replace('<MaxValidity days="90"/>', $select + '<MaxValidity days="90"/>'),
-    $xml.Replace('<MaxValidity days="90"/>', $select + $select)))
+    $xml.Replace('<MaxValidity days="90"/>', $select + $select),
+    $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="1.2.3" encoding="der" value="MAMCAgA="/>')))
 {
     $rejected = $false
     try { $null = $bind.Invoke($null, @([Xml.Linq.XDocument]::Parse($invalid))) }
     catch [System.Management.Automation.MethodInvocationException] { $rejected = $true }
-    if (-not $rejected) { throw 'An invalid rule assignment was accepted.' }
+    if (-not $rejected) { throw "Invalid rules were accepted. $invalid" }
 }
 Write-Output 'Verified reusable rules, inline import, template order, directory matches and invalid assignments.'
