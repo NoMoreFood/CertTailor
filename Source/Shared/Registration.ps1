@@ -70,7 +70,7 @@ function Invoke-Registration([string]$Install, [string]$RulesName, [scriptblock]
     $stage = Join-Path $Install ([guid]::NewGuid().ToString('N'))
     $filesWritten = [Collections.Generic.List[string]]::new()
     $registryChanges = [Collections.Generic.List[object]]::new()
-    $dispatcherLock = $null
+    $dispatcherLock = $pausedDispatcher = $null
     $cleanup = $true
     try
     {
@@ -97,6 +97,11 @@ function Invoke-Registration([string]$Install, [string]$RulesName, [scriptblock]
             catch { $failures.Add($_.Exception.Message) }
         }
         foreach ($failure in (Restore-StagedFiles $stage $Install $filesWritten)) { $failures.Add($failure) }
+        if ($pausedDispatcher)
+        {
+            try { $pausedDispatcher.Enabled = $true }
+            catch { $failures.Add($_.Exception.Message) }
+        }
         if ($failures.Count)
         {
             $cleanup = $false

@@ -125,12 +125,14 @@ try
     catch { $blocked = $_.Exception.Message -like 'Close the programs using*' }
     finally { $held.Dispose() }
     $stages = @(Get-ChildItem -LiteralPath $install -Directory | Where-Object Name -match '^[0-9a-f]{32}$')
-    Assert-Lab ($blocked -and !$stages.Count) 'Registration refuses files in use before replacing anything'
+    $taskName = 'CertTailor Exit Actions'
+    $dispatcher = Get-ScheduledTask -TaskPath '\' -TaskName $taskName
+    Assert-Lab ($blocked -and !$stages.Count -and $dispatcher.Settings.Enabled) `
+        'Registration refuses files in use and restores dispatcher scheduling'
 
     $type = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$install\CertTailor.Exit.dll")).GetType(
         'CertTailor.ExitModule')
     # Force publication to fail after a real account switch and compare the original task and queue ACLs.
-    $taskName = 'CertTailor Exit Actions'
     $scheduler = New-Object -ComObject Schedule.Service
     $scheduler.Connect()
     $rootFolder = $scheduler.GetFolder('\')

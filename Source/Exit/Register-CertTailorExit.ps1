@@ -62,17 +62,20 @@ $parent = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'CertTailor'
 $install = Join-Path $parent 'Exit'
 function Get-ActiveExits { [Microsoft.Win32.Registry]::GetValue($key,'Active',$null) | Where-Object { $_ } }
 
+function Get-DispatcherTask
+{
+    $scheduler = New-Object -ComObject Schedule.Service
+    $scheduler.Connect()
+    try { $scheduler.GetFolder('\').GetTask($task) }
+    catch { if ($_.Exception.GetBaseException().HResult -ne -2147024894) { throw } } # File not found.
+}
+
 if ($Disable)
 {
     $configLock = if ([IO.Directory]::Exists($install)) { Open-RegistrationLock $install 'ExitRules.xml' }
     try
     {
-        $scheduler = New-Object -ComObject Schedule.Service
-        $scheduler.Connect()
-        $folder = $scheduler.GetFolder('\')
-        $registered = $null
-        try { $registered = $folder.GetTask($task) }
-        catch { if ($_.Exception.GetBaseException().HResult -ne -2147024894) { throw } } # File not found.
+        $registered = Get-DispatcherTask
         $enabled = $registered -and $registered.Enabled
         $active = @(Get-ActiveExits)
         if ($Installer) { Stop-RegistrationService $Installer }
@@ -175,17 +178,29 @@ Invoke-Registration $install 'ExitRules.xml' {
     $audit.Scripts = $scriptFiles.Count
     Write-OperationEvent $eventSource 302 'Staged exit configuration and scripts validated.' $audit
     $audit.Step = 'InstallFiles'
-    # Block replacement until an existing worker has finished its current batch.
+
+    # PowerShell opens the signed scripts before taking the queue lock. Let that entire instance finish.
+    $registered = Get-DispatcherTask
+    if ($registered -and $registered.Enabled)
+    {
+        $registered.Enabled = $false
+        $pausedDispatcher = $registered
+    }
     $until = [DateTime]::UtcNow.AddMinutes(3)
     do
     {
-        try { $dispatcherLock = [IO.File]::Open("$queue\Pending\.dispatcher.lock",'OpenOrCreate','ReadWrite','None') }
-        catch [IO.IOException]
+        if (!$registered -or !$registered.GetInstances(0).Count)
         {
-            if (($_.Exception.HResult -band 0xffff) -notin 32,33 -or [DateTime]::UtcNow -ge $until) { throw }
-            Start-Sleep -Milliseconds 500
+            try
+            {
+                $dispatcherLock = [IO.File]::Open("$queue\Pending\.dispatcher.lock",'OpenOrCreate','ReadWrite','None')
+                break
+            }
+            catch [IO.IOException] { if (($_.Exception.HResult -band 0xffff) -notin 32,33) { throw } }
         }
-    } until ($dispatcherLock)
+        Start-Sleep -Milliseconds 500
+    } while ([DateTime]::UtcNow -lt $until)
+    if (!$dispatcherLock) { throw 'The exit dispatcher is still busy. Retry after the current batch finishes.' }
     if ($Installer) { Stop-RegistrationService $Installer }
     Publish-StagedFiles $stage $install $files $filesWritten
 
