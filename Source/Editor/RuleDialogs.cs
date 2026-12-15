@@ -81,6 +81,14 @@ namespace CertTailor.Editor
         internal static IEnumerable<string> KeyUsageLabels(X509KeyUsageFlags flags) =>
             KeyUsages.Where(usage => (flags & usage.Value) != 0).Select(usage => usage.Label);
 
+        internal static int? Timeout(string text, int defaultSeconds)
+        {
+            if (!int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) ||
+                seconds < 1 || seconds > int.MaxValue / 1000)
+                throw new ArgumentException("Enter a timeout between 1 and 2147483 seconds.");
+            return seconds == defaultSeconds ? (int?)null : seconds;
+        }
+
         internal static string Operator(XAttribute comparison) => comparison.Name == "exists"
             ? ((bool)comparison ? "present" : "absent") : comparison.Name.LocalName;
 
@@ -504,11 +512,8 @@ namespace CertTailor.Editor
                             .Select(n => box == requestNames ? RequestProperties.Canonical(n) : n));
                         item.SetAttributeValue(name, list.Length == 0 ? null : list);
                     }
-                    if (!int.TryParse(timeout.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture,
-                        out int seconds) || seconds < 1 || seconds > int.MaxValue / 1000)
-                        throw new ArgumentException("Enter a timeout between 1 and 2147483 seconds.");
                     item.SetAttributeValue("timeoutSeconds",
-                        seconds == PolicyScript.DefaultTimeoutSeconds ? (int?)null : seconds);
+                        RuleText.Timeout(timeout.Text, PolicyScript.DefaultTimeoutSeconds));
                 }
                 else if (type != "RemoveExtension")
                 {
@@ -643,11 +648,8 @@ namespace CertTailor.Editor
             if (script != null)
             {
                 result.SetAttributeValue("script", Ui.Required(script.Text, "a PowerShell script file name"));
-                if (!int.TryParse(timeout.Text.Trim(), out int seconds) ||
-                    seconds < 1 || seconds > int.MaxValue / 1000)
-                    throw new ArgumentException("Enter a timeout between 1 and 2147483 seconds.");
-                result.SetAttributeValue("timeoutSeconds", seconds == ExitActions.DefaultTimeoutSeconds ?
-                    (int?)null : seconds);
+                result.SetAttributeValue("timeoutSeconds",
+                    RuleText.Timeout(timeout.Text, ExitActions.DefaultTimeoutSeconds));
                 var selected = events.Children.Cast<CheckBox>().Where(c => c.IsChecked == true);
                 result.SetAttributeValue("events", string.Join(" ", selected.Select(c => (string)c.Content)));
             }
