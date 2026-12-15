@@ -42,13 +42,9 @@ namespace CertTailor
                 Template Prepare(XElement[] rules, bool audit)
                 {
                     // Selection needs the configured lookup only if the criteria read account data.
-                    if (selection && binding != null)
-                    {
-                        var criteria = new Template(rules, null);
-                        if (!criteria.NeedsUser)
-                            return criteria;
-                    }
-                    return new Template(rules, rules.Length == 0 ? null : binding, audit);
+                    bool lookup = selection ? rules.Elements("When").Attributes("attribute").Any() :
+                        rules.Length != 0;
+                    return new Template(rules, lookup ? binding : null, audit);
                 }
 
                 // Give each trial its own inputs. An audit lookup must never become an issuance requirement.
@@ -85,17 +81,14 @@ namespace CertTailor
                     .Concat(ExitActions.Words((string)binding?.Parent?.Attribute("templateAttributes")))
                     .Concat(entries.SelectMany(e => ExitActions.Words((string)e.Attribute("templateAttributes"))))
                     .Distinct(RuleFile.Names).ToArray();
-                RequestFields = RequestNames(entries, binding);
+                RequestFields = entries.Attributes("requestProperty").Select(a => a.Value)
+                    .Concat(entries.SelectMany(s => ExitActions.Words((string)s.Attribute("requestProperties"))))
+                    .Append(lookupProperty).Where(p => p != null)
+                    .Select(RequestProperties.Canonical).Distinct(RuleFile.Names).ToArray();
                 groups = entries.Attributes("inChain").Select(a => a.Value).Distinct(RuleFile.Names).ToArray();
             }
 
             internal bool NeedsUser => attributes.Length != 0 || groups.Length != 0 || lookupProperty != null;
-
-            private static string[] RequestNames(IEnumerable<XElement> entries, XElement binding) =>
-                entries.Attributes("requestProperty").Select(a => a.Value)
-                    .Concat(entries.SelectMany(s => ExitActions.Words((string)s.Attribute("requestProperties"))))
-                    .Concat(new[] { (string)binding?.Attribute("lookupRequestProperty") }).Where(p => p != null)
-                    .Select(RequestProperties.Canonical).Distinct(RuleFile.Names).ToArray();
 
             internal RuleInputs ReadInputs(DirectoryLookup directory, string id, DirectoryLookup.DirectoryUser account,
                 Func<string, string> readRequest, out string source)

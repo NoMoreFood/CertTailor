@@ -299,14 +299,13 @@ namespace CertTailor
         {
             string server = user.Server;
             string filter = $"(&{EligibleAccount}(objectSid={EscapeSid(user.Sid)}))";
-            string[] requested = attributes.Length == 0 ? new[] { "1.1" } : attributes;
             if (UseGlobalCatalog)
             {
                 // Lookups, group checks and attributes outside the catalog always need the full replica below.
                 if (lookupAttribute == null && groups.Length == 0 && CatalogCanSupply(server, attributes))
                     using (var gc = Connect(server, true))
                     {
-                        var entry = FindOne(gc, "", filter, SearchScope.Subtree, WithVersion(requested));
+                        var entry = FindOne(gc, "", filter, SearchScope.Subtree, WithVersion(attributes));
                         if (attributes.All(entry.Attributes.Contains))
                         {
                             source = "Global catalog " + server;
@@ -327,22 +326,21 @@ namespace CertTailor
             {
                 var root = RootDse(ldap, "defaultNamingContext", "dnsHostName");
                 string domainDn = (string)root["defaultNamingContext"][0];
+                IEnumerable<string> requested = attributes;
                 if (groups.Length != 0)
-                    requested = attributes.Concat(new[] { "primaryGroupID" }).Distinct(RuleFile.Names).ToArray();
+                    requested = requested.Append("primaryGroupID");
                 if (lookupAttribute != null)
                 {
                     // Resolve the exact request value independently, then verify the native policy's enrollee SID.
                     filter = $"(&{EligibleAccount}({lookupAttribute}={EscapeText(lookupValue)}))";
-                    requested = requested.Where(a => a != "1.1").Concat(new[] { "objectSid" })
-                        .Distinct(RuleFile.Names).ToArray();
+                    requested = requested.Append("objectSid");
                 }
-                requested = WithVersion(requested);
                 SearchResultEntry entry;
-                try { entry = FindOne(ldap, domainDn, filter, SearchScope.Subtree, requested); }
+                try { entry = FindOne(ldap, domainDn, filter, SearchScope.Subtree, WithVersion(requested)); }
                 catch (Exception error) when (lookupAttribute != null && (error is InvalidDataException ||
                     (error as DirectoryOperationException)?.Response?.ResultCode == ResultCode.SizeLimitExceeded))
                 {
-                    throw new InvalidDataException($"The request value must match exactly one enabled AD account " +
+                    throw new InvalidDataException("The request value must match exactly one enabled AD account " +
                         $"by '{lookupAttribute}' in the enrollee's domain.", error);
                 }
                 if (lookupAttribute != null &&
@@ -476,9 +474,8 @@ namespace CertTailor
             return attributes.All(a => catalogAttributes[prefix + a]);
         }
 
-        private static string[] WithVersion(string[] attributes) =>
-            attributes.Where(a => a != "1.1").Concat(new[] { "objectGUID", "uSNChanged" }).Distinct(RuleFile.Names)
-                .ToArray();
+        private static string[] WithVersion(IEnumerable<string> attributes) =>
+            attributes.Append("objectGUID").Append("uSNChanged").Distinct(RuleFile.Names).ToArray();
 
         private static Dictionary<string, byte[][]> ReadValues(LdapConnection ldap, SearchResultEntry entry,
             string[] attributes)
