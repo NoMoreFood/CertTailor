@@ -246,6 +246,17 @@ try
             @($audit.VerificationId | Select-Object -Unique).Count -eq 1 -and
             !(($audit.Text -join ' ') -match '111-1001|old\.example\.test')) `
             "$label issued fields, directory inputs, rule results and validity share a value-free trace"
+        # Raw certificate signing usage requires the same CA constraints as the typed action.
+        Set-LabRules @'
+<CertificateRules><Template id="User"><Rule>
+  <Extension oid="2.5.29.15" encoding="der" value="AwICBA=="/>
+</Rule></Template></CertificateRules>
+'@
+        $r = Request-LabCertificate User
+        $denial = Get-LabOperation CertTailor 1 $started | Where-Object RequestId -eq $r.Id
+        Assert-Lab ($r.Disposition -eq 2 -and $denial.Text -match 'requires CA Basic Constraints') `
+            "$label raw key usage cannot grant certificate signing on a user certificate"
+
         $invalid = $sample.Replace('attribute="employeeID"', 'attribute="carLicense"')
         Set-LabRules $invalid
         $r = Request-LabCertificate User

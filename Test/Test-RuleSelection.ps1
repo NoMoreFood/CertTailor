@@ -67,6 +67,11 @@ foreach ($invalid in @($xml.Replace('rule="employee"', 'rule="Unknown"'),
     $xml.Replace('rule="employee"', 'rule="User Rule 1"'), $xml.Replace('name="Employee"', 'name="user rule 1"'),
     $xml.Replace('<MaxValidity days="90"/>', $select + '<MaxValidity days="90"/>'),
     $xml.Replace('<MaxValidity days="90"/>', $select + $select),
+    $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="2.5.29.15" encoding="utf8" value="abc"/>'),
+    $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="2.5.29.15" encoding="octets" attribute="usage"/>'),
+    $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="2.5.29.15" encoding="der" value="AwIAAQ=="/>'),
+    $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="2.5.29.15" encoding="der" value="AwMAAEE="/>'),
+    $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="2.5.29.15" encoding="der" value="AwIAgA=="/>'),
     $xml.Replace('<MaxValidity days="90"/>', '<Extension oid="1.2.3" encoding="der" value="MAMCAgA="/>')))
 {
     $rejected = $false

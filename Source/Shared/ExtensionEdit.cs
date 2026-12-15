@@ -88,6 +88,9 @@ namespace CertTailor
         {
             if (flags == X509KeyUsageFlags.None)
                 throw new InvalidDataException("Key Usage requires a flag. Use Remove Extension to clear it.");
+            // The first byte contains eight usages. Only Decipher Only is defined in the second.
+            if (((int)flags & ~0x80ff) != 0)
+                throw new InvalidDataException("Key Usage contains undefined flags.");
             if ((flags & (X509KeyUsageFlags.EncipherOnly | X509KeyUsageFlags.DecipherOnly)) != 0 &&
                 (flags & X509KeyUsageFlags.KeyAgreement) == 0)
                 throw new InvalidDataException("Encipher Only and Decipher Only require Key Agreement.");

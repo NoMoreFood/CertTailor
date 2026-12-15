@@ -238,6 +238,9 @@ namespace CertTailor
                     throw Invalid(item, "The CA controls this extension.");
                 if (name == "RemoveExtension")
                     continue;
+                if ((string)item.Attribute("oid") == ExtensionEdit.KeyUsageOid &&
+                    (string)item.Attribute("encoding") != "der")
+                    throw Invalid(item, "The Key Usage extension requires a DER bit string.");
                 if (name == "MaxValidity")
                 {
                     XmlConvert.ToInt32((string)item.Attribute("days"));
@@ -432,8 +435,6 @@ namespace CertTailor
                     request.SetProperty(field.Key, 4, subject);
                 else if (field.Value is ExtensionEdit edit)
                     request.EditExtension(field.Key, edit, field.Critical);
-                else if (field.Action.Name == "KeyUsage")
-                    request.SetKeyUsage((byte[])field.Value, field.Critical);
                 else
                     request.SetExtension(field.Key, (byte[])field.Value, field.Critical);
                 log.Info(107, "Certificate field processed.", "Field=" + field.Key, "Operation=" + field.Action.Name,
@@ -774,7 +775,14 @@ namespace CertTailor
                 bytes = values[0];
                 if (encoding == "der")
                 {
-                    if (!Der.IsValue(bytes))
+                    if ((string)item.Attribute("oid") == ExtensionEdit.KeyUsageOid)
+                    {
+                        var flags = ExtensionEdit.ReadKeyUsage(bytes);
+                        ExtensionEdit.ValidateKeyUsage(flags);
+                        if (!new X509KeyUsageExtension(flags, false).RawData.SequenceEqual(bytes))
+                            throw Invalid(item, "Invalid DER key usage flags.");
+                    }
+                    else if (!Der.IsValue(bytes))
                         throw Invalid(item, "DER requires one complete, definite-length encoded value.");
                     return bytes;
                 }

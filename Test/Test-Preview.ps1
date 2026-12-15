@@ -173,6 +173,10 @@ $typedRules = [Xml.Linq.XDocument]::Parse(@'
     <KeyUsage operation="add" flags="EncipherOnly"/>
     <KeyUsage operation="set" flags="DigitalSignature"/>
   </Rule></Template>
+  <Template id="Raw Usage"><Rule>
+    <Extension oid="2.5.29.15" encoding="der" attribute="usage"/>
+    <KeyUsage operation="add" flags="KeyAgreement"/>
+  </Rule></Template>
 </CertificateRules>
 '@)
 $assignments = $bind.Invoke($null, @($typedRules))
@@ -194,6 +198,15 @@ $invalidAgreement = Preview 'Invalid Agreement' $lifetime
 if ($invalidAgreement.Fields.Count -ne 0 -or $invalidAgreement.Status -notmatch 'require Key Agreement')
 {
     throw 'Preview accepted an encipher-only flag without Key Agreement.'
+}
+$user['usage'] = [byte[][]]@(, [Convert]::FromBase64String('AwIHgA=='))
+$combined = (Preview 'Raw Usage' $lifetime).Fields['Key Usage'][1]
+$user['usage'] = [byte[][]]@(, [Convert]::FromBase64String('AwIAAQ=='))
+$invalid = Preview 'Raw Usage' $lifetime
+if ($combined -notmatch 'Digital Signature' -or $combined -notmatch 'Key Agreement' -or
+    $invalid.Fields.Count -or $invalid.Status -notmatch 'require Key Agreement')
+{
+    throw 'Raw key usage and flag edits did not apply the same validation.'
 }
 Write-Output 'Verified typed SAN, key usage and policy projections and invalid usage combinations.'
 

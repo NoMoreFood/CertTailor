@@ -110,15 +110,12 @@ namespace CertTailor
 
         internal void EditExtension(string oid, ExtensionEdit edit, bool? critical)
         {
-            var original = ReadEnabledExtension(oid, out int flags);
+            var original = ReadExtension(oid, false, out int flags);
             var edited = edit.Apply(oid, original);
             bool wasCritical = (flags & CriticalExtension) != 0;
             if (edited == original && (edited == null || !critical.HasValue || critical.Value == wasCritical))
                 return;
-            if (oid == ExtensionEdit.KeyUsageOid)
-                SetKeyUsage(edited, critical ?? wasCritical);
-            else
-                SetExtension(oid, edited, critical ?? wasCritical);
+            SetExtension(oid, edited, critical ?? wasCritical);
         }
 
         internal void ValidateKeyUsage(byte[] bytes)
@@ -126,20 +123,12 @@ namespace CertTailor
             // A signing CA must be identified by the CA-controlled basic constraints extension.
             if ((ExtensionEdit.ReadKeyUsage(bytes) & X509KeyUsageFlags.KeyCertSign) != 0)
             {
-                var constraints = ReadEnabledExtension("2.5.29.19", out _);
+                var constraints = ReadExtension("2.5.29.19", false, out _);
                 if (constraints == null ||
                     !new X509BasicConstraintsExtension(new AsnEncodedData(constraints), false).CertificateAuthority)
                     throw new InvalidDataException("Certificate Signing requires CA Basic Constraints.");
             }
         }
-
-        internal void SetKeyUsage(byte[] bytes, bool? critical)
-        {
-            ValidateKeyUsage(bytes);
-            SetExtension(ExtensionEdit.KeyUsageOid, bytes, critical);
-        }
-
-        private byte[] ReadEnabledExtension(string oid, out int flags) => ReadExtension(oid, false, out flags);
 
         internal byte[] ReadExtension(string oid, bool includeDisabled, out int flags)
         {
@@ -175,6 +164,10 @@ namespace CertTailor
 
         internal void SetExtension(string oid, byte[] bytes, bool? critical)
         {
+            // Apply CA constraints to typed edits, raw replacements and script results alike.
+            if (oid == ExtensionEdit.KeyUsageOid && bytes != null)
+                ValidateKeyUsage(bytes);
+
             // Retain criticality on replacement and retain the current encoded value when disabling an extension.
             if (bytes == null || !critical.HasValue)
             {
