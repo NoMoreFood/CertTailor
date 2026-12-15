@@ -68,9 +68,9 @@ namespace CertTailor
                 return value is DateTime date ? date.ToString(UtcFormat, CultureInfo.InvariantCulture) :
                     Convert.ToString(value, CultureInfo.InvariantCulture);
             }
-            catch (COMException error) when (error.HResult == unchecked((int)0x80094004))
+            catch (COMException error) when (error.HResult == CertificateRequestContext.PropertyEmpty)
             {
-                return null; // CERTSRV_E_PROPERTY_EMPTY
+                return null;
             }
         }
 

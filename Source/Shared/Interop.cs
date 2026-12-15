@@ -70,7 +70,15 @@ namespace CertTailor
         internal static extern IntPtr SysAllocStringByteLen(byte[] bytes, uint length);
 
         [DllImport("oleaut32.dll")]
-        internal static extern uint SysStringByteLen(IntPtr value);
+        private static extern uint SysStringByteLen(IntPtr value);
+
+        internal byte[] ReadBytes()
+        {
+            // Certificate DER is a byte-counted BSTR and may have an odd length.
+            var bytes = new byte[checked((int)SysStringByteLen(Pointer))];
+            Marshal.Copy(Pointer, bytes, 0, bytes.Length);
+            return bytes;
+        }
 
         [DllImport("oleaut32.dll")]
         internal static extern int VariantClear(ref NativeVariant value);
@@ -144,9 +152,7 @@ namespace CertTailor
                     return null;
                 if (value.Type != 8 || value.Pointer == IntPtr.Zero)
                     throw new InvalidDataException("The CA returned invalid extension data.");
-                var bytes = new byte[checked((int)NativeVariant.SysStringByteLen(value.Pointer))];
-                Marshal.Copy(value.Pointer, bytes, 0, bytes.Length);
-                return bytes;
+                return value.ReadBytes();
             }
             finally
             {

@@ -26,7 +26,6 @@ namespace CertTailor
 
     internal sealed class ExitRequest : IDisposable
     {
-        private const int PropertyEmpty = unchecked((int)0x80094004);
         private readonly ICertServerExit server;
         private readonly Dictionary<string, string> properties = new Dictionary<string, string>(RuleFile.Names);
 
@@ -53,18 +52,15 @@ namespace CertTailor
                 return id;
             source = "RequestAttribute";
             try { return server.GetRequestAttribute("CertificateTemplate"); }
-            catch (COMException e) when (e.HResult == PropertyEmpty) { return null; }
+            catch (COMException e) when (e.HResult == CertificateRequestContext.PropertyEmpty) { return null; }
         }
-
-        [DllImport("oleaut32.dll")]
-        private static extern uint SysStringByteLen(IntPtr bstr);
 
         private object CertificateProperty(string name, int type)
         {
             int hr = server.GetCertificateProperty(name, type, out var value);
             try
             {
-                if (hr == PropertyEmpty)
+                if (hr == CertificateRequestContext.PropertyEmpty)
                     return null;
                 Marshal.ThrowExceptionForHR(hr);
                 if (value.Type == 0 || value.Pointer == IntPtr.Zero)
@@ -74,10 +70,7 @@ namespace CertTailor
                 if (type == 4)
                     return Marshal.PtrToStringBSTR(value.Pointer);
 
-                // Certificate DER is a byte-counted BSTR and may have an odd length.
-                var bytes = new byte[checked((int)SysStringByteLen(value.Pointer))];
-                Marshal.Copy(value.Pointer, bytes, 0, bytes.Length);
-                return bytes;
+                return value.ReadBytes();
             }
             finally { NativeVariant.VariantClear(ref value); }
         }
@@ -89,7 +82,7 @@ namespace CertTailor
                 object value = server.GetRequestProperty(name, type);
                 return value is DateTime date ? DateTime.SpecifyKind(date, DateTimeKind.Utc).ToString("o") : value;
             }
-            catch (COMException e) when (e.HResult == PropertyEmpty) { return null; }
+            catch (COMException e) when (e.HResult == CertificateRequestContext.PropertyEmpty) { return null; }
         }
 
         private object Certificate()
