@@ -85,8 +85,7 @@ namespace CertTailor
                         continue;
                     }
                     string name = Key(assignment, "rule");
-                    XElement definition;
-                    if (!library.TryGetValue(name, out definition))
+                    if (!library.TryGetValue(name, out var definition))
                         throw new InvalidDataException($"Template '{id}' refers to unknown rule '{name}'.");
                     if (!used.Add(name))
                         throw new InvalidDataException($"Template '{id}' assigns rule '{name}' more than once.");

@@ -185,7 +185,7 @@ namespace CertTailor
                 string name = item.Name.LocalName;
                 if (name == "When")
                 {
-                    if (item.Attributes().Count(a => IsPropertySource(a)) != 1)
+                    if (item.Attributes().Count(IsPropertySource) != 1)
                         throw Invalid(item, "Choose one account, template, or request property.");
                     if (item.Attribute("requestProperty") != null)
                         RequestProperties.Canonical((string)item.Attribute("requestProperty"));
@@ -748,8 +748,7 @@ namespace CertTailor
         {
             // Accept an explicit UTC timestamp, LDAP generalized time or an AD Windows file time.
             string value = Scalar(item, inputs);
-            long fileTime;
-            if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out fileTime))
+            if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long fileTime))
             {
                 if (item.Name == "NotAfter" && (fileTime == 0 || fileTime == long.MaxValue) &&
                     string.Equals((string)item.Attribute("attribute"), "accountExpires",
